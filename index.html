@@ -248,6 +248,37 @@ td.blockcell:hover .resize-handle{display:block}
 #calc-float .calc-grid button.zero{grid-column:span 2}
 .btn-calc{padding:.3rem .65rem;border-radius:6px;border:1px solid #e2e8f0;background:#fff;cursor:pointer;font-size:.78rem;font-weight:600;line-height:1;transition:background .15s,color .15s}
 .btn-calc:hover,.btn-calc.active{background:#0ea5e9;color:#fff;border-color:#0ea5e9}
+/* ── DESSIN À MAIN LEVÉE ── */
+#toast{z-index:10001}
+#dw-overlay{position:fixed;inset:0;z-index:9000;background:#0f172a;display:none;flex-direction:column;font-family:inherit}
+#dw-overlay.open{display:flex}
+.dw-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;padding:8px 12px;background:#0f172a;color:#e2e8f0;border-bottom:1px solid #1e293b;flex-shrink:0}
+.dw-title{font-size:.82rem;font-weight:700;margin-right:8px;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.dw-grp{display:flex;align-items:center;gap:4px;padding:0 8px;border-left:1px solid #334155}
+.dw-btn{padding:.35rem .6rem;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:.78rem;font-weight:600;line-height:1;white-space:nowrap}
+.dw-btn:hover:not(:disabled){background:#334155}
+.dw-btn:disabled{opacity:.35;cursor:default}
+.dw-btn.on{background:#0ea5e9;border-color:#0ea5e9;color:#fff}
+.dw-btn.danger:hover:not(:disabled){background:#7f1d1d;border-color:#7f1d1d}
+.dw-sw{width:22px;height:22px;border-radius:50%;border:2px solid #475569;cursor:pointer;padding:0}
+.dw-sw.on{border-color:#fff;box-shadow:0 0 0 2px #0ea5e9}
+.dw-bar input[type=color]{width:26px;height:26px;padding:0;border:2px solid #475569;border-radius:50%;background:none;cursor:pointer}
+.dw-bar input[type=range]{width:90px;accent-color:#0ea5e9}
+.dw-bar select{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:.3rem .4rem;font-size:.78rem}
+.dw-lbl{font-size:.72rem;color:#94a3b8;min-width:34px;text-align:center}
+.dw-scroll{flex:1;min-height:0;overflow:auto;background:#94a3b8;position:relative}
+.dw-sizer{position:relative;margin:16px}
+.dw-stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.35)}
+.dw-stage.paper-grid{background-image:linear-gradient(#e2e8f0 1px,transparent 1px),linear-gradient(90deg,#e2e8f0 1px,transparent 1px);background-size:20px 20px}
+.dw-bg{position:absolute;left:0;top:0;pointer-events:none;user-select:none}
+.dw-bg.off{visibility:hidden}
+.dw-bg *{pointer-events:none!important;animation:none!important;transition:none!important}
+.dw-bg th{position:static!important}
+.dw-bg td.blockcell:hover{filter:none}
+.dw-stage canvas{position:absolute;left:0;top:0;touch-action:none}
+#dw-base{pointer-events:none}
+#dw-live{cursor:none}
+#dw-ring{position:fixed;display:none;border:1.5px solid #0f172a;box-shadow:0 0 0 1px #fff;border-radius:50%;pointer-events:none;z-index:9001;transform:translate(-50%,-50%)}
 </style>
 </head>
 <body>
@@ -442,6 +473,7 @@ td.blockcell:hover .resize-handle{display:block}
       </div>
     </div>
     <button class="btn-calc" id="calcBtn" onclick="toggleCalc()" title="Calculatrice">🧮 Calculatrice</button>
+    <button class="btn-calc" id="dessinBtn" onclick="openDessin()" title="Dessiner / annoter sur une copie du plan">✏️ Dessin</button>
     <div class="sep"></div>
     <button class="btn" id="undoBtn" onclick="undo()" disabled>Annuler</button>
     <button class="btn" id="redoBtn" onclick="redo()" disabled>Rétablir</button>
@@ -3032,6 +3064,375 @@ function calcPct(){ _calcCur=String(parseFloat(_calcCur)/100); _calcDisplay(); }
     el.style.left=x+'px'; el.style.bottom='auto'; el.style.right='auto'; el.style.top=y+'px';
   }
   function onUp(){ document.removeEventListener('mousemove',onMove); }
+})();
+</script>
+
+<!-- DESSIN À MAIN LEVÉE -->
+<div id="dw-overlay">
+  <div class="dw-bar">
+    <span class="dw-title" id="dw-title">✏️ Dessin</span>
+    <div class="dw-grp">
+      <button class="dw-btn on" id="dw-t-pen" onclick="dwTool('pen')" title="Crayon">✏️ Crayon</button>
+      <button class="dw-btn" id="dw-t-hl" onclick="dwTool('hl')" title="Surligneur">🖍 Surligneur</button>
+      <button class="dw-btn" id="dw-t-er" onclick="dwTool('er')" title="Gomme">🧽 Gomme</button>
+      <button class="dw-btn" id="dw-t-hand" onclick="dwTool('hand')" title="Déplacer la feuille">✋ Main</button>
+    </div>
+    <div class="dw-grp">
+      <button class="dw-sw on" style="background:#e63946" data-c="#e63946" onclick="dwColor('#e63946')" title="Rouge"></button>
+      <button class="dw-sw" style="background:#1d4ed8" data-c="#1d4ed8" onclick="dwColor('#1d4ed8')" title="Bleu"></button>
+      <button class="dw-sw" style="background:#16a34a" data-c="#16a34a" onclick="dwColor('#16a34a')" title="Vert"></button>
+      <button class="dw-sw" style="background:#f59e0b" data-c="#f59e0b" onclick="dwColor('#f59e0b')" title="Orange"></button>
+      <button class="dw-sw" style="background:#111827" data-c="#111827" onclick="dwColor('#111827')" title="Noir"></button>
+      <input type="color" id="dw-custom" value="#9333ea" oninput="dwColor(this.value)" title="Autre couleur">
+    </div>
+    <div class="dw-grp">
+      <input type="range" id="dw-size" min="1" max="24" value="3" oninput="dwSize(this.value)" title="Épaisseur">
+      <span class="dw-lbl" id="dw-size-lbl">3 px</span>
+    </div>
+    <div class="dw-grp">
+      <button class="dw-btn" id="dw-undo" onclick="dwUndo()" title="Annuler (Ctrl+Z)" disabled>↶</button>
+      <button class="dw-btn" id="dw-redo" onclick="dwRedo()" title="Rétablir (Ctrl+Y)" disabled>↷</button>
+      <button class="dw-btn danger" id="dw-clear" onclick="dwClear()" title="Tout effacer" disabled>🗑 Effacer</button>
+    </div>
+    <div class="dw-grp">
+      <select id="dw-bgsel" onchange="dwBg(this.value)" title="Fond de la feuille">
+        <option value="plan">Fond : plan</option>
+        <option value="blank">Fond : feuille blanche</option>
+        <option value="grid">Fond : quadrillé</option>
+      </select>
+    </div>
+    <div class="dw-grp">
+      <button class="dw-btn" onclick="dwZoom(-0.1)" title="Zoom −">−</button>
+      <span class="dw-lbl" id="dw-zoom-lbl">100%</span>
+      <button class="dw-btn" onclick="dwZoom(0.1)" title="Zoom +">+</button>
+      <button class="dw-btn" onclick="dwFit()" title="Ajuster à l'écran">⤢</button>
+    </div>
+    <div class="dw-grp" style="margin-left:auto;border-left:none">
+      <button class="dw-btn" onclick="dwExport()" title="Enregistrer en image PNG">💾 PNG</button>
+      <button class="dw-btn" onclick="closeDessin()" title="Fermer (Échap)">✕ Fermer</button>
+    </div>
+  </div>
+  <div class="dw-scroll" id="dw-scroll">
+    <div class="dw-sizer" id="dw-sizer">
+      <div class="dw-stage" id="dw-stage">
+        <div class="dw-bg" id="dw-bgbox"></div>
+        <canvas id="dw-base"></canvas>
+        <canvas id="dw-live"></canvas>
+      </div>
+    </div>
+  </div>
+  <div id="dw-ring"></div>
+</div>
+
+<script>
+// ── DESSIN À MAIN LEVÉE ──
+// Copie du plan affiché + calque de dessin vectoriel (crayon, surligneur, gomme).
+// Les traits sont mémorisés par parc/zone (localStorage) et réaffichés à la réouverture.
+var DW={open:false,strokes:[],redo:[],tool:'pen',color:'#e63946',size:3,s:1,w:0,h:0,k:1,bg:'plan',
+        cur:null,pid:null,pan:null,key:'',base:null,live:null,bctx:null,lctx:null,table:null,saveT:null,warned:false};
+
+function dwKey(){
+  try{ return 'huitres_dessin_v1|'+curParc().name+'|'+curTab().name; }catch(e){ return 'huitres_dessin_v1|?'; }
+}
+function dwEl(id){ return document.getElementById(id); }
+
+function openDessin(){
+  var src=dwEl('grid');
+  if(!src||!src.rows||!src.rows.length){ toast('Aucun plan à dessiner'); return; }
+  closeDD();
+  DW.key=dwKey();
+  var ov=dwEl('dw-overlay');
+  // Copie statique du plan : sans identifiants, sans événements, sans poignées
+  var cl=src.cloneNode(true);
+  cl.style.zoom='';
+  cl.querySelectorAll('.resize-handle,.trace-badge').forEach(function(n){n.remove();});
+  [cl].concat([].slice.call(cl.querySelectorAll('*'))).forEach(function(el){
+    el.removeAttribute('id');
+    [].slice.call(el.attributes).forEach(function(a){ if(a.name.indexOf('on')===0) el.removeAttribute(a.name); });
+  });
+  var box=dwEl('dw-bgbox'); box.innerHTML=''; box.appendChild(cl); DW.table=cl;
+  ov.classList.add('open'); DW.open=true;
+  document.body.style.overflow='hidden';
+  DW.w=Math.max(1,cl.offsetWidth); DW.h=Math.max(1,cl.offsetHeight);
+  // Canvas (résolution adaptée à la taille de la feuille)
+  DW.k=Math.max(.5,Math.min(2,Math.sqrt(16e6/(DW.w*DW.h))));
+  DW.base=dwEl('dw-base'); DW.live=dwEl('dw-live');
+  [DW.base,DW.live].forEach(function(c){
+    c.width=Math.round(DW.w*DW.k); c.height=Math.round(DW.h*DW.k);
+    c.style.width=DW.w+'px'; c.style.height=DW.h+'px';
+  });
+  DW.bctx=DW.base.getContext('2d'); DW.lctx=DW.live.getContext('2d');
+  DW.bctx.setTransform(DW.k,0,0,DW.k,0,0); DW.lctx.setTransform(DW.k,0,0,DW.k,0,0);
+  var st=dwEl('dw-stage'); st.style.width=DW.w+'px'; st.style.height=DW.h+'px';
+  // Reprise du dessin précédent de cette zone
+  DW.strokes=[]; DW.redo=[]; DW.bg='plan';
+  try{
+    var raw=localStorage.getItem(DW.key);
+    if(raw){ var d=JSON.parse(raw); if(d&&d.s){ DW.strokes=d.s; if(d.bg) DW.bg=d.bg; } }
+  }catch(e){}
+  dwEl('dw-bgsel').value=DW.bg; dwApplyBg();
+  var p=''; try{ p=curParc().name+' › '+curTab().name; }catch(e){}
+  dwEl('dw-title').textContent='✏️ Dessin — '+p;
+  dwRedrawAll(); dwUpdateBtns();
+  dwSetScale(typeof scale==='number'?scale:1);
+  dwEl('dw-scroll').scrollLeft=0; dwEl('dw-scroll').scrollTop=0;
+}
+
+function closeDessin(){
+  if(!DW.open) return;
+  dwSaveNow();
+  DW.open=false; DW.cur=null;
+  dwEl('dw-overlay').classList.remove('open');
+  dwEl('dw-bgbox').innerHTML=''; DW.table=null;
+  dwEl('dw-ring').style.display='none';
+  document.body.style.overflow='';
+}
+
+// ── Outils ──
+function dwTool(t){
+  DW.tool=t;
+  ['pen','hl','er','hand'].forEach(function(n){ dwEl('dw-t-'+n).classList.toggle('on',n===t); });
+  dwEl('dw-live').style.cursor=(t==='hand')?'grab':'none';
+  if(t==='hand') dwEl('dw-ring').style.display='none';
+}
+function dwColor(c){
+  DW.color=c;
+  [].forEach.call(document.querySelectorAll('.dw-sw'),function(b){ b.classList.toggle('on',b.getAttribute('data-c')===c); });
+  if(DW.tool==='er'||DW.tool==='hand') dwTool('pen');
+}
+function dwSize(v){ DW.size=parseInt(v,10)||3; dwEl('dw-size-lbl').textContent=DW.size+' px'; }
+function dwWidth(t){ return t==='hl'?DW.size*4:(t==='er'?DW.size*5:DW.size); }
+function dwBg(v){ DW.bg=v; dwApplyBg(); dwSaveSoon(); }
+function dwApplyBg(){
+  dwEl('dw-bgbox').classList.toggle('off',DW.bg!=='plan');
+  dwEl('dw-stage').classList.toggle('paper-grid',DW.bg==='grid');
+}
+
+// ── Zoom ──
+function dwSetScale(ns, keepCenter){
+  ns=Math.max(.1,Math.min(4,ns));
+  var sc=dwEl('dw-scroll'), old=DW.s||1;
+  var cx=(sc.scrollLeft+sc.clientWidth/2-16)/old, cy=(sc.scrollTop+sc.clientHeight/2-16)/old;
+  DW.s=ns;
+  dwEl('dw-stage').style.transform='scale('+ns+')';
+  var sz=dwEl('dw-sizer'); sz.style.width=(DW.w*ns)+'px'; sz.style.height=(DW.h*ns)+'px';
+  dwEl('dw-zoom-lbl').textContent=Math.round(ns*100)+'%';
+  if(keepCenter){ sc.scrollLeft=cx*ns+16-sc.clientWidth/2; sc.scrollTop=cy*ns+16-sc.clientHeight/2; }
+}
+function dwZoom(d){ dwSetScale(Math.round((DW.s+d)*10)/10, true); }
+function dwFit(){
+  var sc=dwEl('dw-scroll');
+  var s=Math.min((sc.clientWidth-32)/DW.w,(sc.clientHeight-32)/DW.h);
+  dwSetScale(Math.floor(s*100)/100);
+  sc.scrollLeft=0; sc.scrollTop=0;
+}
+
+// ── Tracé ──
+function dwApplyStroke(ctx,st){
+  var p=st.p, n=p.length/2;
+  ctx.save();
+  ctx.lineCap='round'; ctx.lineJoin='round'; ctx.lineWidth=st.w;
+  if(st.t==='er'){ ctx.globalCompositeOperation='destination-out'; ctx.strokeStyle=ctx.fillStyle='#000'; }
+  else { ctx.strokeStyle=ctx.fillStyle=st.c; if(st.t==='hl') ctx.globalAlpha=.35; }
+  ctx.beginPath();
+  if(n===1){ ctx.arc(p[0],p[1],st.w/2,0,6.2832); ctx.fill(); }
+  else{
+    ctx.moveTo(p[0],p[1]);
+    if(n===2) ctx.lineTo(p[2],p[3]);
+    else{
+      ctx.lineTo((p[0]+p[2])/2,(p[1]+p[3])/2);
+      for(var i=1;i<n-1;i++) ctx.quadraticCurveTo(p[2*i],p[2*i+1],(p[2*i]+p[2*i+2])/2,(p[2*i+1]+p[2*i+3])/2);
+      ctx.lineTo(p[2*n-2],p[2*n-1]);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+// Segment incrémental (crayon / gomme) : même courbe que dwApplyStroke
+function dwSegment(ctx,st,final){
+  var p=st.p, n=p.length/2;
+  if(n<2) return;
+  ctx.save();
+  ctx.lineCap='round'; ctx.lineJoin='round'; ctx.lineWidth=st.w;
+  if(st.t==='er'){ ctx.globalCompositeOperation='destination-out'; ctx.strokeStyle='#000'; } else ctx.strokeStyle=st.c;
+  ctx.beginPath();
+  var i=n-1;
+  if(final){
+    if(n===2){ ctx.moveTo(p[0],p[1]); ctx.lineTo(p[2],p[3]); }
+    else{ ctx.moveTo((p[2*i-2]+p[2*i])/2,(p[2*i-1]+p[2*i+1])/2); ctx.lineTo(p[2*i],p[2*i+1]); }
+  } else if(i===1){ ctx.moveTo(p[0],p[1]); ctx.lineTo((p[0]+p[2])/2,(p[1]+p[3])/2); }
+  else{
+    ctx.moveTo((p[2*i-4]+p[2*i-2])/2,(p[2*i-3]+p[2*i-1])/2);
+    ctx.quadraticCurveTo(p[2*i-2],p[2*i-1],(p[2*i-2]+p[2*i])/2,(p[2*i-1]+p[2*i+1])/2);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function dwRedrawAll(){
+  DW.bctx.save(); DW.bctx.setTransform(1,0,0,1,0,0); DW.bctx.clearRect(0,0,DW.base.width,DW.base.height); DW.bctx.restore();
+  DW.strokes.forEach(function(st){ dwApplyStroke(DW.bctx,st); });
+}
+function dwPt(e){
+  var r=DW.live.getBoundingClientRect();
+  return [Math.round((e.clientX-r.left)/r.width*DW.w*10)/10, Math.round((e.clientY-r.top)/r.height*DW.h*10)/10];
+}
+function dwAddPoint(q){
+  var p=DW.cur.p, n=p.length;
+  if(Math.abs(q[0]-p[n-2])<.4&&Math.abs(q[1]-p[n-1])<.4) return;
+  p.push(q[0],q[1]);
+  if(DW.cur.t==='hl'){
+    DW.lctx.clearRect(0,0,DW.w,DW.h); dwApplyStroke(DW.lctx,DW.cur);
+  } else dwSegment(DW.bctx,DW.cur,false);
+}
+function dwDown(e){
+  if(!DW.open||DW.cur||DW.pan) return;
+  if(e.pointerType==='mouse'&&e.button!==0) return;
+  e.preventDefault();
+  try{ DW.live.setPointerCapture(e.pointerId); }catch(x){}
+  DW.pid=e.pointerId;
+  if(DW.tool==='hand'){
+    var sc=dwEl('dw-scroll');
+    DW.pan={x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};
+    DW.live.style.cursor='grabbing'; return;
+  }
+  var q=dwPt(e);
+  DW.cur={t:DW.tool,c:DW.color,w:dwWidth(DW.tool),p:[q[0],q[1]]};
+  if(DW.cur.t==='hl'){ dwApplyStroke(DW.lctx,DW.cur); } else dwApplyStroke(DW.bctx,DW.cur);
+}
+function dwMove(e){
+  dwRing(e);
+  if(e.pointerId!==DW.pid) return;
+  if(DW.pan){
+    var sc=dwEl('dw-scroll');
+    sc.scrollLeft=DW.pan.l-(e.clientX-DW.pan.x); sc.scrollTop=DW.pan.t-(e.clientY-DW.pan.y); return;
+  }
+  if(!DW.cur) return;
+  var evs=(e.getCoalescedEvents&&e.getCoalescedEvents())||[];
+  if(!evs.length) evs=[e];
+  evs.forEach(function(ev){ dwAddPoint(dwPt(ev)); });
+}
+function dwUp(e){
+  if(e.pointerId!==DW.pid) return;
+  DW.pid=null;
+  if(DW.pan){ DW.pan=null; DW.live.style.cursor='grab'; return; }
+  if(!DW.cur) return;
+  var st=DW.cur; DW.cur=null;
+  if(st.p.length>=4){
+    if(st.t==='hl'){ DW.lctx.clearRect(0,0,DW.w,DW.h); dwApplyStroke(DW.bctx,st); }
+    else dwSegment(DW.bctx,st,true);
+  } else if(st.t==='hl'){ DW.lctx.clearRect(0,0,DW.w,DW.h); dwApplyStroke(DW.bctx,st); }
+  DW.strokes.push(st); DW.redo=[];
+  dwUpdateBtns(); dwSaveSoon();
+}
+// Pastille qui montre la taille du pinceau
+function dwRing(e){
+  var r=dwEl('dw-ring');
+  if(DW.tool==='hand'||e.pointerType==='touch'){ r.style.display='none'; return; }
+  var d=Math.max(6,dwWidth(DW.tool)*DW.s);
+  r.style.width=r.style.height=d+'px';
+  r.style.left=e.clientX+'px'; r.style.top=e.clientY+'px'; r.style.display='block';
+}
+
+// ── Historique ──
+function dwUndo(){ if(!DW.strokes.length) return; DW.redo.push(DW.strokes.pop()); dwRedrawAll(); dwUpdateBtns(); dwSaveSoon(); }
+function dwRedo(){ if(!DW.redo.length) return; DW.strokes.push(DW.redo.pop()); dwRedrawAll(); dwUpdateBtns(); dwSaveSoon(); }
+function dwClear(){
+  if(!DW.strokes.length) return;
+  if(!confirm('Effacer tout le dessin de cette zone ?')) return;
+  DW.strokes=[]; DW.redo=[]; dwRedrawAll(); dwUpdateBtns(); dwSaveSoon();
+}
+function dwUpdateBtns(){
+  dwEl('dw-undo').disabled=!DW.strokes.length;
+  dwEl('dw-redo').disabled=!DW.redo.length;
+  dwEl('dw-clear').disabled=!DW.strokes.length;
+}
+
+// ── Sauvegarde locale ──
+function dwSaveSoon(){ if(DW.saveT) clearTimeout(DW.saveT); DW.saveT=setTimeout(dwSaveNow,600); }
+function dwSaveNow(){
+  if(DW.saveT){ clearTimeout(DW.saveT); DW.saveT=null; }
+  try{
+    if(!DW.strokes.length) localStorage.removeItem(DW.key);
+    else localStorage.setItem(DW.key,JSON.stringify({v:1,bg:DW.bg,s:DW.strokes}));
+  }catch(e){
+    if(!DW.warned){ DW.warned=true; toast('Dessin non sauvegardé (stockage plein) — pense à exporter en PNG'); }
+  }
+}
+
+// ── Export PNG ──
+function dwExport(){
+  var W=Math.round(DW.w*DW.k), H=Math.round(DW.h*DW.k), k=DW.k;
+  function build(planImg){
+    var out=document.createElement('canvas'); out.width=W; out.height=H;
+    var o=out.getContext('2d');
+    o.fillStyle='#fff'; o.fillRect(0,0,W,H);
+    if(DW.bg==='grid'){
+      o.strokeStyle='#e2e8f0'; o.lineWidth=1; o.beginPath();
+      for(var x=0;x<=W;x+=20*k){ o.moveTo(Math.round(x)+.5,0); o.lineTo(Math.round(x)+.5,H); }
+      for(var y=0;y<=H;y+=20*k){ o.moveTo(0,Math.round(y)+.5); o.lineTo(W,Math.round(y)+.5); }
+      o.stroke();
+    }
+    if(planImg) o.drawImage(planImg,0,0,W,H);
+    o.drawImage(DW.base,0,0);
+    return out;
+  }
+  function save(planImg,note){
+    var out=build(planImg);
+    try{
+      out.toBlob(function(b){
+        if(!b){ toast('Export impossible'); return; }
+        var a=document.createElement('a');
+        var nm='dessin '+((curParc()||{}).name||'')+' '+((curTab()||{}).name||'');
+        a.download=nm.replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/\s+/g,' ')+'.png';
+        a.href=URL.createObjectURL(b); document.body.appendChild(a); a.click();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000);
+        if(note) toast(note);
+      },'image/png');
+    }catch(e){
+      if(planImg) save(null,'Export sans le fond du plan (limite du navigateur)');
+      else toast('Export impossible');
+    }
+  }
+  if(DW.bg!=='plan'){ save(null); return; }
+  // Rasterise la copie du plan (SVG foreignObject) pour l'inclure dans l'image
+  var css='';
+  try{ [].forEach.call(document.styleSheets,function(ss){ try{ [].forEach.call(ss.cssRules,function(r){ css+=r.cssText+'\n'; }); }catch(e){} }); }catch(e){}
+  var xml=new XMLSerializer().serializeToString(DW.table);
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+DW.w+'" height="'+DW.h+'"><foreignObject width="100%" height="100%">'
+    +'<div xmlns="http://www.w3.org/1999/xhtml" style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#fff">'
+    +'<style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style>'+xml+'</div></foreignObject></svg>';
+  var img=new Image();
+  img.onload=function(){ save(img); };
+  img.onerror=function(){ save(null,'Export sans le fond du plan (limite du navigateur)'); };
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+
+// ── Branchements ──
+(function(){
+  document.addEventListener('DOMContentLoaded',function(){
+    var c=dwEl('dw-live'), sc=dwEl('dw-scroll');
+    c.addEventListener('pointerdown',dwDown);
+    c.addEventListener('pointermove',dwMove);
+    c.addEventListener('pointerup',dwUp);
+    c.addEventListener('pointercancel',dwUp);
+    c.addEventListener('pointerleave',function(){ if(!DW.cur) dwEl('dw-ring').style.display='none'; });
+    c.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+    sc.addEventListener('wheel',function(e){
+      if(!e.ctrlKey) return;
+      e.preventDefault(); dwZoom(e.deltaY<0?0.1:-0.1);
+    },{passive:false});
+  });
+  // Raccourcis : prioritaires sur ceux du plan tant que le dessin est ouvert
+  document.addEventListener('keydown',function(e){
+    if(!DW.open) return;
+    var k=e.key.toLowerCase(), ctrl=e.ctrlKey||e.metaKey, tag=(e.target.tagName||'');
+    if(k==='escape'&&tag!=='SELECT'){ e.preventDefault(); closeDessin(); }
+    else if(ctrl&&k==='z'&&!e.shiftKey){ e.preventDefault(); dwUndo(); }
+    else if(ctrl&&(k==='y'||(k==='z'&&e.shiftKey))){ e.preventDefault(); dwRedo(); }
+    else if(!ctrl&&tag!=='SELECT'&&tag!=='INPUT'){
+      if(k==='p') dwTool('pen'); else if(k==='h') dwTool('hl'); else if(k==='e') dwTool('er'); else if(k===' '){ e.preventDefault(); dwTool('hand'); }
+    }
+    e.stopPropagation();
+  },true);
 })();
 </script>
 
